@@ -7,7 +7,7 @@ Create the mobile app foundation and deliver the first end-to-end game flow agai
 ## Task list
 
 - [ ] **1. Confirm the integration contract.** Locate or obtain the backend API and realtime protocol details: authentication, game discovery or joining, game state, move submission, clock data, and game results. Record required configuration without committing secrets.
-- [ ] **2. Initialize the mobile project.** Set up a React Native app with Expo, TypeScript, app identifiers, environment configuration, and a repeatable local development command.
+- [x] **2. Initialize the mobile project.** Set up a React Native app with Expo, TypeScript, app identifiers, environment configuration, and a repeatable local development command. Expo SDK 58 and TypeScript were initialized in `mobile/`; app display name, URL scheme, and package name are set.
 - [ ] **3. Define the MVP navigation and screens.** Add sign-in, game list or matchmaking, and active-game entry points with clear loading and error states.
 - [ ] **4. Build the responsive chessboard.** Support touch selection and movement, legal-move feedback, promotion choice, and sizing that adapts to narrow screens and safe areas.
 - [ ] **5. Connect the first game flow.** Use the backend as the source of truth; authenticate, start or join a game, send moves through the shared protocol, and display game state and clocks.
