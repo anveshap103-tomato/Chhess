@@ -68,6 +68,13 @@ export default function HomeScreen() {
           </Text>
         </View>
 
+        <Link href="/game/preview" asChild>
+          <Pressable accessibilityRole="button" style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
+            <Text style={styles.previewButtonText}>Explore the board</Text>
+            <Text style={styles.previewArrow}>↗</Text>
+          </Pressable>
+        </Link>
+
         <View style={styles.footer}>
           <View style={styles.footerLine} />
           <Text style={styles.footerText}>THINK AHEAD. PLAY YOUR WAY.</Text>
@@ -109,6 +116,9 @@ const styles = StyleSheet.create({
   emptyPiece: { color: colors.green, fontSize: 27 },
   emptyTitle: { color: colors.ink, fontSize: 15, fontWeight: '700', marginTop: 14 },
   emptyBody: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 6 },
+  previewButton: { minHeight: 48, marginTop: 13, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: '#eeede7', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  previewButtonText: { color: colors.green, fontSize: 13, fontWeight: '700' },
+  previewArrow: { color: colors.green, fontSize: 17, fontWeight: '600' },
   footer: { alignItems: 'center', marginTop: 31 },
   footerLine: { height: 1, width: 36, backgroundColor: '#cacdc5', marginBottom: 12 },
   footerText: { color: '#9a9e98', fontSize: 8, letterSpacing: 2, fontWeight: '700' },
