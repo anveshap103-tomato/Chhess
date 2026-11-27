@@ -1,0 +1,24 @@
+# Day 1: Mobile foundation and first playable flow
+
+## Goal
+
+Create the mobile app foundation and deliver the first end-to-end game flow against the existing Chess backend and game protocol.
+
+## Task list
+
+- [ ] **1. Confirm the integration contract.** Locate or obtain the backend API and realtime protocol details: authentication, game discovery or joining, game state, move submission, clock data, and game results. Record required configuration without committing secrets.
+- [ ] **2. Initialize the mobile project.** Set up a React Native app with Expo, TypeScript, app identifiers, environment configuration, and a repeatable local development command.
+- [ ] **3. Define the MVP navigation and screens.** Add sign-in, game list or matchmaking, and active-game entry points with clear loading and error states.
+- [ ] **4. Build the responsive chessboard.** Support touch selection and movement, legal-move feedback, promotion choice, and sizing that adapts to narrow screens and safe areas.
+- [ ] **5. Connect the first game flow.** Use the backend as the source of truth; authenticate, start or join a game, send moves through the shared protocol, and display game state and clocks.
+- [ ] **6. Run the app on a device or simulator.** Confirm startup and the basic navigation/game flow; note anything blocked by missing backend access or credentials.
+
+## Day 1 checkpoints
+
+- End of setup: the app starts locally on at least one mobile target.
+- End of UI work: a user can reach the game screen and interact with the board.
+- End of integration: a user can start or join a backend game and submit a move.
+
+## Scope notes
+
+This repository initially contained no app source or backend contract. Task 1 must be completed against the backend owner's actual API/protocol before wiring network calls; endpoint names and payloads must not be guessed. Keep credentials in local environment files and out of version control.
