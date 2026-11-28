@@ -1,17 +1,21 @@
 {
-  "name": "chess-service",
+  "name": "chess-backend",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "migrate": "node src/migrate.js"
+    "generate": "prisma generate",
+    "migrate": "prisma migrate deploy",
+    "migrate:dev": "prisma migrate dev"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.9.1",
+    "@prisma/client": "7.9.1",
     "chess.js": "1.4.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
@@ -19,8 +23,11 @@
     "express-rate-limit": "^8.1.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
-    "pg": "^8.16.3",
+    "pg": "8.16.3",
     "socket.io": "^4.8.4",
     "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "prisma": "7.9.1"
   }
 }
