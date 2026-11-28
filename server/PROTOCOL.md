@@ -41,6 +41,7 @@ Access tokens expire after 15 minutes. Refresh tokens are single-use, rotated on
 | `GET` | `/v1/games` | List the caller's active games |
 | `POST` | `/v1/games/{gameId}/join` | Join a waiting game as the other player |
 | `GET` | `/v1/games/{gameId}` | Fetch the latest authorized game snapshot |
+| `POST` | `/v1/games/{gameId}/resign` | Resign from an active game |
 
 Game creation accepts `{ "initialMs": 600000, "incrementMs": 0 }`. Joining starts the game and White's clock. This initial version supports two players and one game per invitation; public matchmaking can be added later without changing move events.
 
@@ -79,6 +80,7 @@ The `game:sync` acknowledgement and each `game:state` event carry the same shape
 
 - `game:sync` `{ "gameId": "uuid" }` → acknowledgement `{ "ok": true, "data": <snapshot> }`.
 - `game:move` `{ "gameId": "uuid", "expectedVersion": 12, "commandId": "uuid", "move": { "from": "e7", "to": "e5", "promotion": null } }` → acknowledgement with the accepted snapshot.
+- `game:resign` `{ "gameId": "uuid", "expectedVersion": 12 }` → acknowledgement with the finished snapshot. Resignation is accepted only from a player in an active game and only against the current version.
 
 The client generates one `commandId` per attempted move and keeps it for retries. The server processes each command at most once, checks the participant and side to move, compares `expectedVersion`, validates the move, updates the clock, and commits the new state before broadcasting `game:state` to both players.
 

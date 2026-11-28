@@ -3,7 +3,7 @@
 Work through these items in order. Keep each completed item in its own commit on `main`.
 
 - [x] **1. Define the shared contract.** Document the REST endpoints, authentication tokens, chess notation, realtime events, clocks, and reconnect behavior in [`PROTOCOL.md`](PROTOCOL.md). Commit: `f88ca9f`.
-- [ ] **2. Commit the JavaScript backend draft.** Include the service setup, PostgreSQL migrations, credential authentication, game routes, Socket.IO handlers, and local/deployment instructions.
+- [x] **2. Commit the JavaScript backend draft.** Include the service setup, PostgreSQL migrations, credential authentication, game routes, Socket.IO handlers, and local/deployment instructions.
 - [ ] **3. Review and complete backend behavior.** Check API responses against the contract, tighten game-command handling and clock/result transitions, and resolve any implementation gaps found during review.
 - [ ] **4. Connect the Expo Android app.** Finish secure session restoration, sign-in/register, create/join/invite flows, authoritative moves and clocks, and foreground/reconnect synchronization.
 - [ ] **5. Finish setup and release documentation.** Document local Android connection settings, production environment variables, database migration steps, and the container deployment flow.
