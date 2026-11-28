@@ -7,6 +7,7 @@ import { verifyAccessToken } from './auth/tokens.js';
 import { config } from './config.js';
 import { prisma } from './prisma.js';
 import { authenticate, handleError, notFound } from './middleware/authenticate.js';
+import { attachGameSocket } from './games/socket.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -58,6 +59,7 @@ io.use((socket, next) => {
   }
 });
 
+attachGameSocket(io);
 io.on('connection', (socket) => {
   const timer = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.tokenExpiresAt - Date.now()));
   timer.unref();
