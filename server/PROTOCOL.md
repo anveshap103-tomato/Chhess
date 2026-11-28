@@ -7,6 +7,7 @@ This repository defines the service contract used by its mobile, web, and deskto
 - The server is authoritative for turns, legal moves, results, and clocks. The client may show legal-move hints, but every submitted move is checked again on the server.
 - Moves use coordinate notation: `from`, `to`, and optional `promotion` (`q`, `r`, `b`, or `n`). Example: `{ "from": "e2", "to": "e4" }`.
 - `fen` describes the current board position. `pgn` records the full move history for export and review. Both are widely supported chess formats.
+- Every accepted move is applied to the saved PGN history, then the resulting FEN is checked against that history before saving. A `commandId` retry returns the existing result only when its game, player, and move match the original command; reusing the identifier for a different command returns `COMMAND_ID_REUSED`.
 - `chess.js` supplies the move-generation and validation rules on both client and server; it is not an opponent or an AI model.
 
 ## Authentication

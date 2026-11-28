@@ -179,11 +179,15 @@ export async function submitMove(userId, command, io) {
     await client.query('BEGIN');
 
     const priorCommand = await client.query(
-      'SELECT game_id, actor_user_id FROM game_moves WHERE command_id = $1',
+      'SELECT game_id, actor_user_id, from_square, to_square, promotion FROM game_moves WHERE command_id = $1',
       [command.commandId],
     );
     if (priorCommand.rows[0]) {
-      if (priorCommand.rows[0].game_id !== command.gameId || priorCommand.rows[0].actor_user_id !== userId) {
+      const prior = priorCommand.rows[0];
+      const requestedPromotion = command.move.promotion ?? null;
+      if (prior.game_id !== command.gameId || prior.actor_user_id !== userId
+        || prior.from_square !== command.move.from || prior.to_square !== command.move.to
+        || prior.promotion !== requestedPromotion) {
         throw new ChessServiceError('COMMAND_ID_REUSED', 'This command identifier has already been used.', 409);
       }
       const priorSnapshot = await loadSnapshot(client, command.gameId, { lock: true });
@@ -213,7 +217,11 @@ export async function submitMove(userId, command, io) {
     }
     if (game.running_color !== playerColor) throw new ChessServiceError('NOT_YOUR_TURN', 'Wait for the other player to move.', 409, toSnapshot(game));
 
-    const chess = new Chess(game.fen);
+    const chess = new Chess();
+    if (game.pgn) chess.loadPgn(game.pgn);
+    if (chess.fen() !== game.fen) {
+      throw new ChessServiceError('GAME_STATE_INVALID', 'The saved move history does not match the current position.', 500);
+    }
     let move;
     try {
       const moveInput = { from: command.move.from, to: command.move.to };
