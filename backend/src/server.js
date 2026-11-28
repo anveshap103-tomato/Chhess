@@ -1,73 +1,55 @@
 import { createServer } from 'node:http';
 import cors from 'cors';
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
-import helmet from 'helmet';
-import jwt from 'jsonwebtoken';
 import { Server } from 'socket.io';
 import authRoutes from './auth/routes.js';
+import { verifyAccessToken } from './auth/tokens.js';
 import { config } from './config.js';
-import { pool } from './db.js';
+import { prisma } from './prisma.js';
 import { authenticate, handleError, notFound } from './middleware/authenticate.js';
-import { attachGameSocket } from './realtime/game-socket.js';
-import { createGamesRouter } from './routes/games.js';
 
 const app = express();
 const httpServer = createServer(app);
-const io = new Server(httpServer, {
-  cors: { origin: config.CORS_ORIGINS, credentials: true },
-  maxHttpBufferSize: 64 * 1024,
-  connectionStateRecovery: { maxDisconnectionDuration: 120_000, skipMiddlewares: false },
-});
+const io = new Server(httpServer, { cors: { origin: '*' } });
 
-app.disable('x-powered-by');
-app.use(helmet());
-app.use(cors({ origin: config.CORS_ORIGINS, credentials: true }));
-app.use(express.json({ limit: '32kb' }));
-app.use('/v1', rateLimit({
-  windowMs: 60_000,
-  limit: 120,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-}));
+app.use(cors());
+app.use(express.json());
 
-app.get('/v1/health', async (_request, response, next) => {
+app.get('/api/health', async (_request, response, next) => {
   try {
-    await pool.query('SELECT 1');
-    return response.json({ ok: true, service: 'chess-service' });
+    await prisma.$queryRaw`SELECT 1`;
+    return response.json({ ok: true });
   } catch (error) {
     return next(error);
   }
 });
 
-app.use('/v1/auth', authRoutes);
-app.get('/v1/me', authenticate, async (request, response, next) => {
+app.use('/api/auth', authRoutes);
+app.get('/api/user/stats', authenticate, async (request, response, next) => {
+  const userId = request.user.id;
+  const player = { OR: [{ whitePlayerId: userId }, { blackPlayerId: userId }] };
   try {
-    const { rows } = await pool.query(
-      'SELECT id, email, display_name FROM users WHERE id = $1',
-      [request.user.id],
-    );
-    if (!rows[0]) return response.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Account no longer exists.' } });
-    return response.json({ user: { id: rows[0].id, email: rows[0].email, displayName: rows[0].display_name } });
+    const [user, wins, losses, draws] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { username: true } }),
+      prisma.game.count({ where: { winnerId: userId } }),
+      prisma.game.count({ where: { loserId: userId } }),
+      prisma.game.count({ where: { ...player, winnerId: null, loserId: null, endReason: { in: ['DRAW', 'STALEMATE'] } } }),
+    ]);
+    if (!user) return response.status(401).json({ error: 'Account no longer exists.' });
+    return response.json({ username: user.username, wins, losses, draws });
   } catch (error) {
     return next(error);
   }
 });
 
-app.use('/v1/games', authenticate, createGamesRouter(io));
 app.use(notFound);
 app.use(handleError);
 
 io.use((socket, next) => {
   try {
-    const accessToken = socket.handshake.auth?.accessToken;
-    if (typeof accessToken !== 'string') return next(new Error('UNAUTHORIZED'));
-    const claims = jwt.verify(accessToken, config.JWT_SECRET, {
-      algorithms: ['HS256'],
-      issuer: 'chess-service',
-      audience: 'chess-clients',
-    });
-    if (typeof claims === 'string' || typeof claims.sub !== 'string' || typeof claims.exp !== 'number') return next(new Error('UNAUTHORIZED'));
+    const token = socket.handshake.auth?.accessToken;
+    if (typeof token !== 'string') return next(new Error('UNAUTHORIZED'));
+    const claims = verifyAccessToken(token);
     socket.data.userId = claims.sub;
     socket.data.tokenExpiresAt = claims.exp * 1000;
     return next();
@@ -76,24 +58,20 @@ io.use((socket, next) => {
   }
 });
 
-attachGameSocket(io);
-
 io.on('connection', (socket) => {
-  const remainingTokenLifetime = Math.max(0, socket.data.tokenExpiresAt - Date.now());
-  const expiryTimer = setTimeout(() => socket.disconnect(true), remainingTokenLifetime);
-  expiryTimer.unref();
-  socket.once('disconnect', () => clearTimeout(expiryTimer));
+  const timer = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.tokenExpiresAt - Date.now()));
+  timer.unref();
+  socket.once('disconnect', () => clearTimeout(timer));
 });
 
-httpServer.listen(config.PORT, config.HOST, () => {
-  console.info(`Chess service listening on http://${config.HOST}:${config.PORT}`);
+httpServer.listen(config.PORT, '0.0.0.0', () => {
+  console.info(`Chess backend listening on port ${config.PORT}`);
 });
 
 async function shutdown() {
-  console.info('Shutting down Chess service');
-  io.close(() => {
-    pool.end().finally(() => process.exit(0));
-  });
+  io.close();
+  await prisma.$disconnect();
+  process.exit(0);
 }
 
 process.once('SIGINT', shutdown);
