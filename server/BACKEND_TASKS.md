@@ -1,17 +1,19 @@
-# Chess backend worklist
+# Chess application worklist
 
-Work through these items in order. Keep each completed item in its own commit on `main`.
+Complete each item in order, commit it separately to `main`, and keep commits local.
 
-- [x] **1. Define the shared contract.** Document the REST endpoints, authentication tokens, chess notation, realtime events, clocks, and reconnect behavior in [`PROTOCOL.md`](PROTOCOL.md). Commit: `f88ca9f`.
-- [x] **2. Commit the JavaScript backend draft.** Include the service setup, PostgreSQL migrations, credential authentication, game routes, Socket.IO handlers, and local/deployment instructions.
-- [x] **3. Review and complete backend behavior.** Check API responses against the contract, tighten game-command handling and clock/result transitions, and resolve any implementation gaps found during review. Preserved full PGN history across moves and reject reused command identifiers when their move payload differs.
-- [ ] **4. Connect the Expo Android app.** Finish secure session restoration, sign-in/register, create/join/invite flows, authoritative moves and clocks, and foreground/reconnect synchronization.
-- [ ] **5. Finish setup and release documentation.** Document local Android connection settings, production environment variables, database migration steps, and the container deployment flow.
-- [ ] **6. Prepare deployment.** Select a hosting target, deploy the backend and database, configure the production app endpoint, then build and distribute the Android application.
+- [x] **1. Remove unused Docker setup.** Remove the container and Docker Compose files because the requested run flow uses a local Node server and PostgreSQL setup. Commit: `29af75e`.
+- [ ] **2. Move persistence to Prisma.** Add the requested `User` and `Game` models, Prisma client and migration scripts; replace the direct `pg` pool and SQL migration runner.
+- [ ] **3. Finish backend accounts and stats.** Use username/password registration and login, bcrypt hashes, JWT authentication, and a user stats endpoint backed by completed game records.
+- [ ] **4. Implement online matchmaking and games.** Add an in-memory waiting queue, private game rooms, random color assignment, authenticated Socket.IO events, server-authoritative legal moves, and persisted results/PGN.
+- [ ] **5. Handle disconnects and game endings.** Add the 15-second reconnect grace period, explicit forfeit, and checkmate, draw, resignation, and disconnect results.
+- [ ] **6. Complete the Expo app.** Add secure JWT restoration, auth/home/mode selection, offline AI difficulty, and online matchmaking/game screens with a responsive touch board.
+- [ ] **7. Document setup and Android release.** Include Expo initialization/dependencies, Prisma migration and server commands, emulator/device networking, Expo Go, and EAS APK build steps.
+- [ ] **8. Review integration and commit readiness.** Check the documented client/server event shapes and build/run instructions; commit each finished item separately. Do not push.
 
-## Working rules
+## Required stack
 
-- Use JavaScript for the backend and JSX for the mobile app.
-- Commit each work item separately and directly to `main`.
-- Keep credentials out of the repository and mobile bundle.
-- Keep the game server authoritative for legal moves, results, and clocks.
+- Mobile: React Native, Expo, JavaScript/JSX, Expo Router, `expo-secure-store`, `chess.js`, `js-chess-engine`, and `socket.io-client`.
+- Backend: Node.js, Express, Socket.IO, `chess.js`, `bcrypt`, `jsonwebtoken`, and `cors`.
+- Database: PostgreSQL with Prisma (`prisma` and `@prisma/client`).
+- Board: a responsive touch/tap-to-move board implemented in JavaScript without unnecessary native dependencies.
