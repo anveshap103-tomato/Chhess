@@ -1,13 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CapturedPieces from '../components/CapturedPieces';
 import ChessBoard from '../components/ChessBoard';
+import ComputerThinking from '../components/ComputerThinking';
 import GameControls from '../components/GameControls';
 import GameResult from '../components/GameResult';
 import GameStatus from '../components/GameStatus';
 import MoveHistory from '../components/MoveHistory';
 import PlayerInfo from '../components/PlayerInfo';
+import { useStockfishEngine } from '../services/aiService';
 import { createChessGame, getCapturedPieces, getGameState, getLegalMoves, makeMove, restartGame, undoMove } from '../services/chessService';
 
 const promotionOptions = [
@@ -19,6 +21,9 @@ const promotionOptions = [
 
 export default function GameScreen({ navigation, route }) {
   const mode = route.params?.mode === 'computer' ? 'computer' : 'local';
+  const playerColor = route.params?.playerColor === 'black' ? 'black' : 'white';
+  const humanColor = playerColor === 'white' ? 'w' : 'b';
+  const difficulty = ['easy', 'medium', 'hard'].includes(route.params?.difficulty) ? route.params.difficulty : 'medium';
   const [game] = useState(() => createChessGame());
   const [state, setState] = useState(() => getGameState(game));
   const history = useMemo(() => state.history, [state.history]);
@@ -26,6 +31,15 @@ export default function GameScreen({ navigation, route }) {
   const [legalMoves, setLegalMoves] = useState([]);
   const [promotion, setPromotion] = useState(null);
   const [notice, setNotice] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const [moveError, setMoveError] = useState('');
+  const generationRef = useRef(0);
+  const requestInFlightRef = useRef(false);
+  const queuedFenRef = useRef(null);
+  const engine = useStockfishEngine({ enabled: mode === 'computer', difficulty });
+  const engineError = engine.status === 'error' ? engine.error : moveError;
+  const requestComputerMoveRef = useRef(() => {});
+  const requestBestMove = engine.requestBestMove;
 
   const clearSelection = useCallback(() => {
     setSelectedSquare(null);
@@ -44,8 +58,54 @@ export default function GameScreen({ navigation, route }) {
     clearSelection();
   }, [clearSelection, game]);
 
+  const runComputerMove = useCallback(async (fen) => {
+    if (requestInFlightRef.current) {
+      queuedFenRef.current = fen;
+      return;
+    }
+    if (game.isGameOver()) return;
+
+    requestInFlightRef.current = true;
+    const requestGeneration = generationRef.current;
+    setThinking(true);
+    setMoveError('');
+    try {
+      const move = await requestBestMove(fen);
+      if (generationRef.current !== requestGeneration) return;
+      makeMove(game, move);
+      setState(getGameState(game));
+      setNotice('');
+    } catch (error) {
+      if (generationRef.current === requestGeneration) {
+        setMoveError(error.message || 'The computer could not make a move. Try again.');
+      }
+    } finally {
+      requestInFlightRef.current = false;
+      if (generationRef.current === requestGeneration) setThinking(false);
+      const queuedFen = queuedFenRef.current;
+      queuedFenRef.current = null;
+      if (queuedFen) requestComputerMoveRef.current(queuedFen);
+    }
+  }, [game, requestBestMove]);
+  useEffect(() => {
+    requestComputerMoveRef.current = runComputerMove;
+  }, [runComputerMove]);
+
+  useEffect(() => () => {
+    generationRef.current += 1;
+  }, []);
+
+  useEffect(() => {
+    if (mode !== 'computer') return;
+    if (engine.status === 'ready' && !state.isGameOver && state.turn !== humanColor) {
+      const request = setTimeout(() => runComputerMove(state.fen), 0);
+      return () => clearTimeout(request);
+    }
+    return undefined;
+  }, [engine.error, engine.status, humanColor, mode, runComputerMove, state.fen, state.isGameOver, state.turn]);
+
   const handleSquarePress = useCallback((square) => {
-    if (state.isGameOver || promotion) return;
+    if (state.isGameOver || promotion || thinking || engineError || (mode === 'computer' && game.turn() !== humanColor)) return;
     setNotice('');
 
     if (selectedSquare) {
@@ -66,24 +126,31 @@ export default function GameScreen({ navigation, route }) {
     }
 
     const piece = game.get(square);
-    if (piece?.color === game.turn()) {
+    if (piece?.color === game.turn() && (mode !== 'computer' || piece.color === humanColor)) {
       setSelectedSquare(square);
       setLegalMoves(getLegalMoves(game, square));
       return;
     }
 
     clearSelection();
-  }, [clearSelection, completeMove, game, legalMoves, promotion, selectedSquare, state.isGameOver]);
+  }, [clearSelection, completeMove, engineError, game, humanColor, legalMoves, mode, promotion, selectedSquare, state.isGameOver, thinking]);
 
   const handleUndo = useCallback(() => {
     if (!game.history().length) return;
-    undoMove(game);
+    generationRef.current += 1;
+    const undoCount = mode === 'computer' ? Math.min(2, game.history().length) : 1;
+    for (let index = 0; index < undoCount; index += 1) undoMove(game);
     setState(getGameState(game));
     setNotice('');
+    setMoveError('');
     clearSelection();
-  }, [clearSelection, game]);
+  }, [clearSelection, game, mode]);
 
   const handleRestart = useCallback(() => {
+    generationRef.current += 1;
+    queuedFenRef.current = null;
+    setThinking(false);
+    setMoveError('');
     setState(restartGame(game));
     setNotice('');
     clearSelection();
@@ -123,31 +190,35 @@ export default function GameScreen({ navigation, route }) {
           <Text style={styles.title}>Your move.</Text>
         </View>
 
-        <GameStatus state={state} mode={mode} lastMove={state.lastMove} />
-        <PlayerInfo active={state.turn === 'w' && !state.isGameOver} color="w" name="Player 1" />
+        <GameStatus state={state} mode={mode} difficulty={difficulty} lastMove={state.lastMove} />
+        <PlayerInfo active={state.turn === 'w' && !state.isGameOver} color="w" name={mode === 'computer' ? (humanColor === 'w' ? 'You' : 'Computer') : 'Player 1'} />
         <CapturedPieces color="w" pieces={capturedWhitePieces} />
         <View style={styles.boardSpace}>
           <ChessBoard
             board={state.board}
             checkedKingSquare={state.checkedKingSquare}
-            disabled={state.isGameOver || promotion !== null}
+            disabled={state.isGameOver || promotion !== null || thinking || Boolean(engineError) || (mode === 'computer' && state.turn !== humanColor)}
             lastMove={state.lastMove}
             legalMoves={legalMoves}
             onSquarePress={handleSquarePress}
-            orientation={state.turn === 'b' ? 'black' : 'white'}
+            orientation={mode === 'computer' ? playerColor : (state.turn === 'b' ? 'black' : 'white')}
             selectedSquare={selectedSquare}
           />
         </View>
 
         <CapturedPieces color="b" pieces={capturedBlackPieces} />
-        <PlayerInfo active={state.turn === 'b' && !state.isGameOver} color="b" name="Player 2" />
+        <PlayerInfo active={state.turn === 'b' && !state.isGameOver} color="b" name={mode === 'computer' ? (humanColor === 'b' ? 'You' : 'Computer') : 'Player 2'} />
         {notice ? <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text> : null}
-        {mode === 'computer' && (
-          <Text style={styles.modeNote}>Computer play is not included yet. Both sides are controlled locally in this phase.</Text>
-        )}
+        {mode === 'computer' && <ComputerThinking thinking={thinking} error={engineError} onRetry={() => {
+          if (engine.status === 'error') {
+            setMoveError('');
+            engine.retryInitialization();
+          }
+          else runComputerMove(state.fen);
+        }} />}
 
         <GameControls
-          canUndo={history.length > 0}
+          canUndo={history.length > 0 && !thinking && (mode !== 'computer' || engine.status === 'ready')}
           onBack={returnHome}
           onRestart={confirmRestart}
           onUndo={handleUndo}

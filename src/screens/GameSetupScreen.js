@@ -7,7 +7,7 @@ const colors = [
 ];
 
 const difficulties = [
-  { value: 'easy', label: 'Easy', elo: '800 Elo' },
+  { value: 'easy', label: 'Easy', elo: '1320 Elo*' },
   { value: 'medium', label: 'Medium', elo: '1400 Elo' },
   { value: 'hard', label: 'Hard', elo: '2000 Elo' },
 ];
@@ -71,6 +71,8 @@ export default function GameSetupScreen({ navigation }) {
           </View>
         </View>
 
+        <Text style={styles.note}>Difficulty values configure Stockfish strength and are not guaranteed ratings. Easy uses the engine’s supported minimum.</Text>
+
         <Pressable
           accessibilityRole="button"
           onPress={startGame}
@@ -103,5 +105,6 @@ const styles = StyleSheet.create({
   startButton: { minHeight: 54, marginTop: 'auto', borderRadius: 15, paddingHorizontal: 18, backgroundColor: '#245a43', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   startText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   startArrow: { color: '#fff', fontSize: 20, fontWeight: '600' },
+  note: { color: '#89928a', fontSize: 10, lineHeight: 15 },
   pressed: { opacity: 0.78 },
 });

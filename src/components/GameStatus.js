@@ -11,7 +11,7 @@ function statusLabel(state) {
   return state.isCheck ? `${player} is in check` : `${player}'s turn`;
 }
 
-export default function GameStatus({ state, mode, lastMove }) {
+export default function GameStatus({ state, mode, difficulty, lastMove }) {
   const playerLabel = state.turn === 'w' ? 'White to move' : 'Black to move';
   return (
     <View style={styles.panel}>
@@ -20,7 +20,7 @@ export default function GameStatus({ state, mode, lastMove }) {
         <Text accessibilityLiveRegion="polite" style={styles.status}>{statusLabel(state)}</Text>
       </View>
       <View style={styles.bottomRow}>
-        <Text style={styles.mode}>{mode === 'computer' ? 'ME VS COMPUTER · LOCAL TWO-PLAYER TEST' : 'PASS & PLAY'}</Text>
+        <Text style={styles.mode}>{mode === 'computer' ? `VS COMPUTER · ${difficulty?.toUpperCase() ?? 'MEDIUM'}` : 'PASS & PLAY'}</Text>
         <Text style={styles.turn}>{state.isGameOver ? 'GAME OVER' : playerLabel.toUpperCase()}</Text>
       </View>
       {lastMove && <Text style={styles.lastMove}>Last move  <Text style={styles.lastMoveSan}>{lastMove.san}</Text></Text>}
