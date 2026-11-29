@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CapturedPieces from '../components/CapturedPieces';
 import ChessBoard from '../components/ChessBoard';
@@ -10,7 +10,13 @@ import GameStatus from '../components/GameStatus';
 import MoveHistory from '../components/MoveHistory';
 import PlayerInfo from '../components/PlayerInfo';
 import { useStockfishEngine } from '../services/aiService';
-import { createChessGame, getCapturedPieces, getGameState, getLegalMoves, makeMove, restartGame, undoMove } from '../services/chessService';
+import { clearActiveGame, saveActiveGame, saveCompletedGame } from '../services/storageService';
+import { createChessGame, getCapturedPieces, getGameState, getLegalMoves, makeMove, restartGame, restoreChessGame, undoMove } from '../services/chessService';
+import { createActiveGameRecord, createCompletedGameRecord } from '../utils/gamePersistence';
+
+function createSessionId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
 
 const promotionOptions = [
   { piece: 'q', name: 'Queen', symbol: '♕' },
@@ -20,11 +26,20 @@ const promotionOptions = [
 ];
 
 export default function GameScreen({ navigation, route }) {
-  const mode = route.params?.mode === 'computer' ? 'computer' : 'local';
-  const playerColor = route.params?.playerColor === 'black' ? 'black' : 'white';
+  const savedGame = route.params?.savedGame ?? null;
+  const mode = savedGame?.mode ?? (route.params?.mode === 'computer' ? 'computer' : 'local');
+  const playerColor = (savedGame?.playerColor ?? route.params?.playerColor) === 'black' ? 'black' : 'white';
   const humanColor = playerColor === 'white' ? 'w' : 'b';
-  const difficulty = ['easy', 'medium', 'hard'].includes(route.params?.difficulty) ? route.params.difficulty : 'medium';
-  const [game] = useState(() => createChessGame());
+  const requestedDifficulty = savedGame?.difficulty ?? route.params?.difficulty;
+  const difficulty = ['easy', 'medium', 'hard'].includes(requestedDifficulty) ? requestedDifficulty : 'medium';
+  const [game] = useState(() => (savedGame
+    ? restoreChessGame(savedGame.moves, savedGame.fen, savedGame.turn)
+    : createChessGame()));
+  const [sessionId, setSessionId] = useState(() => savedGame?.id ?? createSessionId());
+  const [startedAt, setStartedAt] = useState(() => savedGame?.startedAt ?? new Date().toISOString());
+  const lastSavedFingerprintRef = useRef(null);
+  const pendingWriteRef = useRef(null);
+  const screenMountedRef = useRef(true);
   const [state, setState] = useState(() => getGameState(game));
   const history = useMemo(() => state.history, [state.history]);
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -33,6 +48,7 @@ export default function GameScreen({ navigation, route }) {
   const [notice, setNotice] = useState('');
   const [thinking, setThinking] = useState(false);
   const [moveError, setMoveError] = useState('');
+  const [persistenceError, setPersistenceError] = useState('');
   const generationRef = useRef(0);
   const requestInFlightRef = useRef(false);
   const queuedFenRef = useRef(null);
@@ -41,6 +57,53 @@ export default function GameScreen({ navigation, route }) {
   const startEngineNewGame = engine.startNewGame;
   const requestComputerMoveRef = useRef(() => {});
   const requestBestMove = engine.requestBestMove;
+
+  const persistCurrentPosition = useCallback(async () => {
+    const options = {
+      id: sessionId,
+      mode,
+      playerColor,
+      difficulty,
+      startedAt,
+    };
+    const isComplete = game.isGameOver();
+    const record = isComplete
+      ? createCompletedGameRecord(game, options)
+      : createActiveGameRecord(game, options);
+    const fingerprint = `${record.id}:${record.finalFen ?? record.fen}:${record.moves.length}:${isComplete ? 'complete' : 'active'}`;
+    if (fingerprint === lastSavedFingerprintRef.current) return;
+    if (pendingWriteRef.current?.fingerprint === fingerprint) return pendingWriteRef.current.promise;
+    const promise = (async () => {
+      try {
+        if (isComplete) await saveCompletedGame(record);
+        else await saveActiveGame(record);
+        lastSavedFingerprintRef.current = fingerprint;
+        if (screenMountedRef.current) setPersistenceError('');
+      } catch (error) {
+        if (screenMountedRef.current) setPersistenceError(error.message || 'This game could not be saved on this device.');
+      } finally {
+        if (pendingWriteRef.current?.fingerprint === fingerprint) pendingWriteRef.current = null;
+      }
+    })();
+    pendingWriteRef.current = { fingerprint, promise };
+    return promise;
+  }, [difficulty, game, mode, playerColor, sessionId, startedAt]);
+
+  useEffect(() => {
+    screenMountedRef.current = true;
+    return () => { screenMountedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    persistCurrentPosition();
+  }, [persistCurrentPosition, state.fen]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') persistCurrentPosition();
+    });
+    return () => subscription.remove();
+  }, [persistCurrentPosition]);
 
   const clearSelection = useCallback(() => {
     setSelectedSquare(null);
@@ -148,16 +211,26 @@ export default function GameScreen({ navigation, route }) {
     clearSelection();
   }, [clearSelection, game, mode]);
 
-  const handleRestart = useCallback(() => {
+  const handleRestart = useCallback(async () => {
+    const previousId = sessionId;
+    try {
+      await clearActiveGame(previousId);
+    } catch (error) {
+      setPersistenceError(error.message || 'The previous saved position could not be cleared.');
+    }
     generationRef.current += 1;
     queuedFenRef.current = null;
+    const nextSessionId = createSessionId();
+    setSessionId(nextSessionId);
+    setStartedAt(new Date().toISOString());
+    lastSavedFingerprintRef.current = null;
     setThinking(false);
     setMoveError('');
     if (mode === 'computer') startEngineNewGame();
     setState(restartGame(game));
     setNotice('');
     clearSelection();
-  }, [clearSelection, game, mode, startEngineNewGame]);
+  }, [clearSelection, game, mode, sessionId, startEngineNewGame]);
 
   const confirmRestart = useCallback(() => {
     if (state.isGameOver || history.length === 0) {
@@ -170,16 +243,21 @@ export default function GameScreen({ navigation, route }) {
     ]);
   }, [handleRestart, history.length, state.isGameOver]);
 
+  const leaveForHome = useCallback(async () => {
+    await persistCurrentPosition();
+    navigation.popToTop();
+  }, [navigation, persistCurrentPosition]);
+
   const returnHome = useCallback(() => {
     if (history.length > 0 && !state.isGameOver) {
       Alert.alert('Leave this game?', 'Your current game will be abandoned.', [
         { text: 'Stay', style: 'cancel' },
-        { text: 'Return home', style: 'destructive', onPress: () => navigation.goBack() },
+        { text: 'Return home', style: 'destructive', onPress: leaveForHome },
       ]);
       return;
     }
-    navigation.goBack();
-  }, [history.length, navigation, state.isGameOver]);
+    leaveForHome();
+  }, [history.length, leaveForHome, state.isGameOver]);
 
   const capturedWhitePieces = useMemo(() => getCapturedPieces(history, 'w'), [history]);
   const capturedBlackPieces = useMemo(() => getCapturedPieces(history, 'b'), [history]);
@@ -212,6 +290,7 @@ export default function GameScreen({ navigation, route }) {
         <CapturedPieces color="b" pieces={capturedBlackPieces} />
         <PlayerInfo active={state.turn === 'b' && !state.isGameOver} color="b" name={mode === 'computer' ? (humanColor === 'b' ? 'You' : 'Computer') : 'Player 2'} />
         {notice ? <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text> : null}
+        {persistenceError ? <Text accessibilityRole="alert" style={styles.persistenceWarning}>{persistenceError} Your last successfully saved position is preserved.</Text> : null}
         {mode === 'computer' && <ComputerThinking initializing={engine.status === 'starting'} thinking={thinking} error={engineError} onRetry={() => {
           if (engine.status === 'error') {
             setMoveError('');
@@ -278,6 +357,7 @@ const styles = StyleSheet.create({
   title: { color: '#1d2922', fontSize: 27, lineHeight: 33, fontWeight: '700', marginTop: 3 },
   boardSpace: { width: '100%', marginVertical: 2 },
   notice: { width: '100%', maxWidth: 520, color: '#a33d36', fontSize: 11, lineHeight: 16 },
+  persistenceWarning: { width: '100%', maxWidth: 520, color: '#9d4038', fontSize: 10, lineHeight: 15 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 25, 19, 0.52)', justifyContent: 'center', alignItems: 'center', padding: 22 },
   promotionCard: { width: '100%', maxWidth: 380, borderRadius: 22, backgroundColor: '#f8f7f2', padding: 20, alignItems: 'center' },
   promotionEyebrow: { color: '#718076', fontSize: 8, fontWeight: '800', letterSpacing: 1.6 },

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
 import { bestMoveFailure, DIFFICULTY_SETTINGS, parseBestMove } from '../utils/uciProtocol';
 
+let runningStockfishModule = null;
+
 export function useStockfishEngine({ enabled, difficulty }) {
   const [status, setStatus] = useState(enabled ? 'starting' : 'idle');
   const [error, setError] = useState('');
@@ -156,7 +158,10 @@ export function useStockfishEngine({ enabled, difficulty }) {
     sendRef.current = send;
     startRef.current = start;
     try {
-      module.stockfishLoop();
+      if (runningStockfishModule !== module) {
+        module.stockfishLoop();
+        runningStockfishModule = module;
+      }
       start();
       return () => {
         clearTimeout(initTimeoutRef.current);
@@ -170,11 +175,7 @@ export function useStockfishEngine({ enabled, difficulty }) {
           pendingRef.current = null;
           clearTimeout(pending.timeout);
           pending.reject(new Error('The game was closed.'));
-        }
-        try {
-          module.stopStockfish();
-        } catch {
-          // The engine may have already stopped after a native error.
+          module.sendCommandToStockfish('stop');
         }
       };
     } catch (error) {
