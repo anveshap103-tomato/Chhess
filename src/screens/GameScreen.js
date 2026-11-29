@@ -275,7 +275,6 @@ const styles = StyleSheet.create({
   title: { color: '#1d2922', fontSize: 27, lineHeight: 33, fontWeight: '700', marginTop: 3 },
   boardSpace: { width: '100%', marginVertical: 2 },
   notice: { width: '100%', maxWidth: 520, color: '#a33d36', fontSize: 11, lineHeight: 16 },
-  modeNote: { width: '100%', maxWidth: 520, color: '#7c847e', fontSize: 10, lineHeight: 15 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 25, 19, 0.52)', justifyContent: 'center', alignItems: 'center', padding: 22 },
   promotionCard: { width: '100%', maxWidth: 380, borderRadius: 22, backgroundColor: '#f8f7f2', padding: 20, alignItems: 'center' },
   promotionEyebrow: { color: '#718076', fontSize: 8, fontWeight: '800', letterSpacing: 1.6 },
