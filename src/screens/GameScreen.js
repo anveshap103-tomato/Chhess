@@ -1,11 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import CapturedPieces from '../components/CapturedPieces';
 import ChessBoard from '../components/ChessBoard';
 import GameControls from '../components/GameControls';
+import GameResult from '../components/GameResult';
 import GameStatus from '../components/GameStatus';
 import MoveHistory from '../components/MoveHistory';
-import { createChessGame, getGameState, getLegalMoves, makeMove, restartGame, undoMove } from '../services/chessService';
+import PlayerInfo from '../components/PlayerInfo';
+import { createChessGame, getCapturedPieces, getGameState, getLegalMoves, makeMove, restartGame, undoMove } from '../services/chessService';
 
 const promotionOptions = [
   { piece: 'q', name: 'Queen', symbol: '♕' },
@@ -18,6 +21,7 @@ export default function GameScreen({ navigation, route }) {
   const mode = route.params?.mode === 'computer' ? 'computer' : 'local';
   const [game] = useState(() => createChessGame());
   const [state, setState] = useState(() => getGameState(game));
+  const history = useMemo(() => state.history, [state.history]);
   const [selectedSquare, setSelectedSquare] = useState(null);
   const [legalMoves, setLegalMoves] = useState([]);
   const [promotion, setPromotion] = useState(null);
@@ -85,7 +89,30 @@ export default function GameScreen({ navigation, route }) {
     clearSelection();
   }, [clearSelection, game]);
 
-  const history = useMemo(() => state.history, [state.history]);
+  const confirmRestart = useCallback(() => {
+    if (state.isGameOver || history.length === 0) {
+      handleRestart();
+      return;
+    }
+    Alert.alert('Restart this game?', 'The current position and move history will be cleared.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Restart', style: 'destructive', onPress: handleRestart },
+    ]);
+  }, [handleRestart, history.length, state.isGameOver]);
+
+  const returnHome = useCallback(() => {
+    if (history.length > 0 && !state.isGameOver) {
+      Alert.alert('Leave this game?', 'Your current game will be abandoned.', [
+        { text: 'Stay', style: 'cancel' },
+        { text: 'Return home', style: 'destructive', onPress: () => navigation.goBack() },
+      ]);
+      return;
+    }
+    navigation.goBack();
+  }, [history.length, navigation, state.isGameOver]);
+
+  const capturedWhitePieces = useMemo(() => getCapturedPieces(history, 'w'), [history]);
+  const capturedBlackPieces = useMemo(() => getCapturedPieces(history, 'b'), [history]);
   const promotionColor = promotion?.color === 'w' ? 'White' : 'Black';
 
   return (
@@ -97,6 +124,8 @@ export default function GameScreen({ navigation, route }) {
         </View>
 
         <GameStatus state={state} mode={mode} lastMove={state.lastMove} />
+        <PlayerInfo active={state.turn === 'w' && !state.isGameOver} color="w" name="Player 1" />
+        <CapturedPieces color="w" pieces={capturedWhitePieces} />
         <View style={styles.boardSpace}>
           <ChessBoard
             board={state.board}
@@ -105,10 +134,13 @@ export default function GameScreen({ navigation, route }) {
             lastMove={state.lastMove}
             legalMoves={legalMoves}
             onSquarePress={handleSquarePress}
+            orientation={state.turn === 'b' ? 'black' : 'white'}
             selectedSquare={selectedSquare}
           />
         </View>
 
+        <CapturedPieces color="b" pieces={capturedBlackPieces} />
+        <PlayerInfo active={state.turn === 'b' && !state.isGameOver} color="b" name="Player 2" />
         {notice ? <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text> : null}
         {mode === 'computer' && (
           <Text style={styles.modeNote}>Computer play is not included yet. Both sides are controlled locally in this phase.</Text>
@@ -116,8 +148,8 @@ export default function GameScreen({ navigation, route }) {
 
         <GameControls
           canUndo={history.length > 0}
-          onBack={() => navigation.goBack()}
-          onRestart={handleRestart}
+          onBack={returnHome}
+          onRestart={confirmRestart}
           onUndo={handleUndo}
         />
         <MoveHistory moves={history} />
@@ -153,6 +185,13 @@ export default function GameScreen({ navigation, route }) {
           </View>
         </View>
       </Modal>
+      <GameResult
+        finalMove={state.isGameOver ? state.lastMove : null}
+        onHome={returnHome}
+        onPlayAgain={handleRestart}
+        state={state}
+        visible={state.isGameOver}
+      />
     </SafeAreaView>
   );
 }
