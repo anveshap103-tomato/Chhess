@@ -10,7 +10,7 @@ src/components/             Board, status, controls, and result UI
 src/navigation/             React Navigation native stack
 src/screens/                Home, computer setup, and game screens
 src/services/               chess.js game service and Stockfish lifecycle
-src/utils/                  Board orientation and UCI helpers
+src/utils/                  Board orientation, UCI, and versioned save data
 tests/                      Chess rules and UCI response tests
 App.js                      Navigation container and Android status bar
 app.json                    Expo and Android app configuration
@@ -22,6 +22,7 @@ eas.json                    Android development, APK, and app-bundle profiles
 - `expo`, `react`, and `react-native` provide the app runtime.
 - `@react-navigation/native` and `@react-navigation/native-stack` provide navigation.
 - `chess.js` validates moves and tracks FEN, SAN history, checks, and results.
+- `@react-native-async-storage/async-storage` saves unfinished games, preferences, and completed game history on the device.
 - `@loloof64/react-native-stockfish` bundles the native Stockfish engine and handles UCI commands on Android.
 - `expo-dev-client` builds a custom development app that includes Stockfish.
 - `react-native-screens` and `react-native-safe-area-context` support native navigation and safe areas.
@@ -75,7 +76,7 @@ npx eas-cli build --platform android --profile production
 
 ## Play
 
-From Home, choose **Me vs Me** for pass-and-play or **Me vs Computer** to choose a side and difficulty. The board remains oriented to the human player's color during computer games. The computer receives the current FEN, returns a UCI move, and that move is applied and validated by `chess.js`. Undo removes the last human/computer pair; restart restores the starting position and selected settings.
+From Home, choose **Me vs Me** for pass-and-play or **Me vs Computer** to choose a side and difficulty. The board remains oriented to the human player's color during computer games. The computer receives the current FEN, returns a UCI move, and that move is applied and validated by `chess.js`. Undo removes the last human/computer pair; restart restores the starting position and selected settings. Active games are saved locally after moves and when the app backgrounds, and Home offers a resume option. Completed results and move lists appear under **Game History**. A new development build is needed after adding AsyncStorage.
 
 Stockfish strength uses its supported `UCI_LimitStrength` and `UCI_Elo` options. This engine build supports Elo values from 1320 upward, so Easy uses 1320, Medium 1400, and Hard 2000. These are engine settings, not guaranteed playing ratings.
 
@@ -86,7 +87,7 @@ npm test
 npm run lint
 ```
 
-The automated tests cover chess rules and UCI move parsing. Stockfish startup, Android gameplay, and offline operation still need to be checked in the custom Android build.
+The automated tests cover chess rules, UCI move parsing, storage validation, and game restoration. Stockfish startup, Android gameplay, and offline operation still need to be checked in the custom Android build.
 
 ## Stockfish license
 

@@ -40,6 +40,16 @@ export function parseStoredData(raw) {
   if (data.completedGames != null && !Array.isArray(data.completedGames)) {
     throw invalidStoredData('Saved game history has an invalid format.');
   }
+  const completedGames = data.completedGames ?? [];
+  if (completedGames.some((game) => (
+    !game || typeof game !== 'object' || Array.isArray(game)
+    || typeof game.id !== 'string'
+    || typeof game.mode !== 'string'
+    || typeof game.completedAt !== 'string'
+    || !Array.isArray(game.moves)
+  ))) {
+    throw invalidStoredData('A saved game in the history has an invalid format.');
+  }
 
   const preferences = data.preferences && typeof data.preferences === 'object' ? data.preferences : {};
   return {
@@ -49,7 +59,7 @@ export function parseStoredData(raw) {
       playerColor: preferences.playerColor === 'black' ? 'black' : 'white',
       difficulty: ['easy', 'medium', 'hard'].includes(preferences.difficulty) ? preferences.difficulty : 'medium',
     },
-    completedGames: data.completedGames ?? [],
+    completedGames,
   };
 }
 

@@ -82,12 +82,22 @@ test('storage writes preferences, resumes a game, and records results without re
   assert.equal(loaded.activeGame.id, 'active-1');
   assert.equal(loaded.preferences.difficulty, 'hard');
 
-  const completed = { id: 'active-1', result: 'white-win' };
+  const completed = {
+    id: 'active-1', mode: 'local', result: 'white-win',
+    completedAt: '2026-11-29T10:10:00.000Z', moves: [],
+  };
   await storage.saveCompletedGame(completed);
   await storage.saveCompletedGame(completed);
   const afterFinish = await storage.loadAppData();
   assert.equal(afterFinish.activeGame, null);
   assert.equal(afterFinish.completedGames.length, 1);
+});
+
+test('rejects malformed completed history without rewriting it', () => {
+  assert.throws(
+    () => parseStoredData(JSON.stringify({ version: STORAGE_VERSION, completedGames: [null] })),
+    { code: 'INVALID_SAVED_DATA' },
+  );
 });
 
 test('refuses to replace another unfinished game until explicitly cleared', async () => {
