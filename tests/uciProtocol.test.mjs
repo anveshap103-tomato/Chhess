@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DIFFICULTY_SETTINGS, parseBestMove } from '../src/utils/uciProtocol.js';
+import { bestMoveFailure, DIFFICULTY_SETTINGS, parseBestMove } from '../src/utils/uciProtocol.js';
 
 test('parses ordinary UCI bestmove responses', () => {
   assert.deepEqual(parseBestMove('bestmove e7e5'), { from: 'e7', to: 'e5' });
@@ -14,6 +14,11 @@ test('rejects no-move and malformed engine responses', () => {
   assert.equal(parseBestMove('bestmove 0000'), null);
   assert.equal(parseBestMove('bestmove e9e5'), null);
   assert.equal(parseBestMove('info depth 12'), null);
+});
+
+test('distinguishes terminal no-move responses from malformed UCI output', () => {
+  assert.match(bestMoveFailure('bestmove 0000'), /no legal move/);
+  assert.match(bestMoveFailure('bestmove e2e'), /invalid bestmove response/);
 });
 
 test('difficulty levels map to Stockfish supported strength settings', () => {

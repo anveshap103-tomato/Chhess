@@ -13,3 +13,11 @@ export function parseBestMove(line) {
     ...(match[1][4] ? { promotion: match[1][4] } : {}),
   };
 }
+
+export function bestMoveFailure(line) {
+  const token = /^bestmove\s+(\S+)/.exec(String(line).trim())?.[1];
+  if (token === '(none)' || token === '0000') {
+    return 'Stockfish reported no legal move for this position.';
+  }
+  return `Stockfish returned an invalid bestmove response: ${String(line).trim() || '(empty)'}`;
+}

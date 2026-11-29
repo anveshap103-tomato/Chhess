@@ -8,7 +8,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "lint": "expo lint",
-    "test": "node --test"
+    "test": "node --test",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@loloof64/react-native-stockfish": "^0.3.3",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "eslint": "^9.0.0",
-    "eslint-config-expo": "~58.0.4"
+    "eslint-config-expo": "~58.0.4",
+    "patch-package": "^8.0.1"
   }
 }

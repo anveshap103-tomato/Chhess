@@ -1,14 +1,14 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function ComputerThinking({ thinking, error, onRetry }) {
-  if (!thinking && !error) return null;
+export default function ComputerThinking({ initializing, thinking, error, onRetry }) {
+  if (!initializing && !thinking && !error) return null;
 
   return (
     <View style={[styles.panel, error && styles.errorPanel]}>
-      {thinking ? <ActivityIndicator color="#245a43" size="small" /> : null}
+      {initializing || thinking ? <ActivityIndicator color="#245a43" size="small" /> : null}
       <View style={styles.messageWrap}>
         <Text accessibilityLiveRegion="polite" style={[styles.message, error && styles.errorText]}>
-          {thinking ? 'Computer is thinking...' : error}
+          {initializing ? 'Preparing computer...' : thinking ? 'Computer is thinking...' : error}
         </Text>
         {error ? (
           <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retryButton}>

@@ -38,6 +38,7 @@ export default function GameScreen({ navigation, route }) {
   const queuedFenRef = useRef(null);
   const engine = useStockfishEngine({ enabled: mode === 'computer', difficulty });
   const engineError = engine.status === 'error' ? engine.error : moveError;
+  const startEngineNewGame = engine.startNewGame;
   const requestComputerMoveRef = useRef(() => {});
   const requestBestMove = engine.requestBestMove;
 
@@ -73,6 +74,7 @@ export default function GameScreen({ navigation, route }) {
       const move = await requestBestMove(fen);
       if (generationRef.current !== requestGeneration) return;
       makeMove(game, move);
+      if (__DEV__) console.log(`[Stockfish] Applied ${move.from}${move.to}${move.promotion ?? ''}`);
       setState(getGameState(game));
       setNotice('');
     } catch (error) {
@@ -151,10 +153,11 @@ export default function GameScreen({ navigation, route }) {
     queuedFenRef.current = null;
     setThinking(false);
     setMoveError('');
+    if (mode === 'computer') startEngineNewGame();
     setState(restartGame(game));
     setNotice('');
     clearSelection();
-  }, [clearSelection, game]);
+  }, [clearSelection, game, mode, startEngineNewGame]);
 
   const confirmRestart = useCallback(() => {
     if (state.isGameOver || history.length === 0) {
@@ -197,7 +200,7 @@ export default function GameScreen({ navigation, route }) {
           <ChessBoard
             board={state.board}
             checkedKingSquare={state.checkedKingSquare}
-            disabled={state.isGameOver || promotion !== null || thinking || Boolean(engineError) || (mode === 'computer' && state.turn !== humanColor)}
+            disabled={state.isGameOver || promotion !== null || thinking || Boolean(engineError) || (mode === 'computer' && (engine.status !== 'ready' || state.turn !== humanColor))}
             lastMove={state.lastMove}
             legalMoves={legalMoves}
             onSquarePress={handleSquarePress}
@@ -209,7 +212,7 @@ export default function GameScreen({ navigation, route }) {
         <CapturedPieces color="b" pieces={capturedBlackPieces} />
         <PlayerInfo active={state.turn === 'b' && !state.isGameOver} color="b" name={mode === 'computer' ? (humanColor === 'b' ? 'You' : 'Computer') : 'Player 2'} />
         {notice ? <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text> : null}
-        {mode === 'computer' && <ComputerThinking thinking={thinking} error={engineError} onRetry={() => {
+        {mode === 'computer' && <ComputerThinking initializing={engine.status === 'starting'} thinking={thinking} error={engineError} onRetry={() => {
           if (engine.status === 'error') {
             setMoveError('');
             engine.retryInitialization();
