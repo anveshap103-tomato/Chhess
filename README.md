@@ -8,8 +8,8 @@ An Android-first chess app built with Expo, React Native, and JavaScript. It sup
 assets/                     App icons and chess-piece assets
 src/components/             Board, status, controls, and result UI
 src/navigation/             React Navigation native stack
-src/screens/                Home, computer setup, and game screens
-src/services/               chess.js game service and Stockfish lifecycle
+src/screens/                Home, setup, game, history, and settings screens
+src/services/               Chess, Stockfish, local storage, avatar, and reminder services
 src/utils/                  Board orientation, UCI, and versioned save data
 tests/                      Chess rules and UCI response tests
 App.js                      Navigation container and Android status bar
@@ -23,6 +23,9 @@ eas.json                    Android development, APK, and app-bundle profiles
 - `@react-navigation/native` and `@react-navigation/native-stack` provide navigation.
 - `chess.js` validates moves and tracks FEN, SAN history, checks, and results.
 - `@react-native-async-storage/async-storage` saves unfinished games, preferences, and completed game history on the device.
+- `expo-image-picker` opens Android's system photo picker and camera for profile pictures.
+- `expo-file-system` copies the chosen picture into app documents so cache cleanup does not remove the avatar.
+- `expo-notifications` schedules one local reminder for an unfinished game without a server or internet connection.
 - `@loloof64/react-native-stockfish` bundles the native Stockfish engine and handles UCI commands on Android.
 - `expo-dev-client` builds a custom development app that includes Stockfish.
 - `react-native-screens` and `react-native-safe-area-context` support native navigation and safe areas.
@@ -76,7 +79,9 @@ npx eas-cli build --platform android --profile production
 
 ## Play
 
-From Home, choose **Me vs Me** for pass-and-play or **Me vs Computer** to choose a side and difficulty. The board remains oriented to the human player's color during computer games. The computer receives the current FEN, returns a UCI move, and that move is applied and validated by `chess.js`. Undo removes the last human/computer pair; restart restores the starting position and selected settings. Active games are saved locally after moves and when the app backgrounds, and Home offers a resume option. Completed results and move lists appear under **Game History**. A new development build is needed after adding AsyncStorage.
+From Home, choose **Me vs Me** for pass-and-play or **Me vs Computer** to choose a side and difficulty. The board remains oriented to the human player's color during computer games. The computer receives the current FEN, returns a UCI move, and that move is applied and validated by `chess.js`. Undo removes the last human/computer pair; restart restores the starting position and selected settings. Active games are saved locally after moves and when the app backgrounds, and Home offers a resume option. Completed results and move lists appear under **Game History**.
+
+Open **Settings** from Home to choose, preview, replace, or remove a player picture and manage the unfinished-game reminder. Android's system Photo Picker grants access only to the chosen picture; camera access is requested only when taking a picture. If enabled, one local reminder is scheduled 24 hours after the app goes into the background with an unfinished game. Tapping it checks that the same game is still saved, then asks whether to resume it.
 
 Stockfish strength uses its supported `UCI_LimitStrength` and `UCI_Elo` options. This engine build supports Elo values from 1320 upward, so Easy uses 1320, Medium 1400, and Hard 2000. These are engine settings, not guaranteed playing ratings.
 
@@ -87,7 +92,7 @@ npm test
 npm run lint
 ```
 
-The automated tests cover chess rules, UCI move parsing, storage validation, and game restoration. Stockfish startup, Android gameplay, and offline operation still need to be checked in the custom Android build.
+The automated tests cover chess rules, UCI move parsing, storage migration and validation, game restoration, and local reminder scheduling. Camera/gallery permissions, notification delivery and taps, Stockfish startup, Android gameplay, and offline operation still need to be checked in the custom Android build.
 
 ## Stockfish license
 

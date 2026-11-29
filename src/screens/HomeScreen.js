@@ -1,22 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { restoreChessGame } from '../services/chessService';
 import { clearActiveGame, discardUnreadableData, loadAppData } from '../services/storageService';
 
-export default function HomeScreen({ navigation }) {
+export default function HomeScreen({ navigation, route }) {
   const isFocused = useIsFocused();
   const [appData, setAppData] = useState(null);
   const [storageError, setStorageError] = useState(null);
   const [resumeError, setResumeError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [avatarUnavailable, setAvatarUnavailable] = useState(false);
+  const handledNotificationRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const data = await loadAppData();
+      if (!mountedRef.current) return;
       setAppData(data);
+      setAvatarUnavailable(false);
       setStorageError(null);
       setResumeError('');
       if (data.activeGame) {
@@ -32,10 +42,11 @@ export default function HomeScreen({ navigation }) {
         }
       }
     } catch (error) {
+      if (!mountedRef.current) return;
       setStorageError(error);
       setAppData(null);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, []);
 
@@ -44,6 +55,40 @@ export default function HomeScreen({ navigation }) {
     const refreshOnFocus = setTimeout(refresh, 0);
     return () => clearTimeout(refreshOnFocus);
   }, [isFocused, refresh]);
+
+  useEffect(() => {
+    const tap = route.params?.notificationTap;
+    if (!isFocused || !tap) return;
+    const tapKey = tap.identifier || tap.gameId;
+    if (handledNotificationRef.current === tapKey) return;
+    handledNotificationRef.current = tapKey;
+    navigation.setParams({ notificationTap: null });
+
+    loadAppData().then((data) => {
+      if (!mountedRef.current) return;
+      setAppData(data);
+      const savedGame = data.activeGame;
+      if (!savedGame || savedGame.id !== tap.gameId) {
+        Alert.alert('Saved game unavailable', 'That unfinished game is no longer saved on this device. You can start a new game from Home.');
+        return;
+      }
+      Alert.alert('Resume your unfinished game?', 'Your saved board and move history are ready.', [
+        { text: 'Later', style: 'cancel' },
+        {
+          text: 'Resume',
+          onPress: () => navigation.navigate('Game', {
+            mode: savedGame.mode,
+            playerColor: savedGame.playerColor,
+            difficulty: savedGame.difficulty,
+            savedGame,
+          }),
+        },
+      ]);
+    }).catch((error) => {
+      if (!mountedRef.current) return;
+      Alert.alert('Could not open saved game', error.message || 'Check the saved game from Home and try again.');
+    });
+  }, [isFocused, navigation, route.params?.notificationTap]);
 
   const openGame = (mode, preferences = appData?.preferences) => {
     const route = mode === 'computer' ? 'GameSetup' : 'Game';
@@ -114,6 +159,14 @@ export default function HomeScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.profileRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Open player picture and settings" onPress={() => navigation.navigate('Settings')} style={styles.profileButton}>
+            {appData?.preferences.avatarUri && !avatarUnavailable
+              ? <Image source={{ uri: appData.preferences.avatarUri }} onError={() => setAvatarUnavailable(true)} style={styles.profileAvatar} />
+              : <View style={[styles.profileAvatar, styles.defaultAvatar]}><Text style={styles.avatarGlyph}>♙</Text></View>}
+            <Text style={styles.profileLabel}>Settings</Text>
+          </Pressable>
+        </View>
         <Image source={require('../../assets/icons/icon.png')} style={styles.appIcon} />
         <Text style={styles.title}>Offline Chess</Text>
         <Text style={styles.subtitle}>A simple chess game, ready whenever you are.</Text>
@@ -181,6 +234,12 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#f5f4ef' },
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 18 },
+  profileRow: { alignItems: 'flex-end', marginBottom: 4 },
+  profileButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  profileAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#e7ece5' },
+  defaultAvatar: { alignItems: 'center', justifyContent: 'center' },
+  avatarGlyph: { color: '#245a43', fontSize: 20 },
+  profileLabel: { color: '#245a43', fontSize: 10, fontWeight: '700' },
   appIcon: { width: 58, height: 58, borderRadius: 17, marginBottom: 17 },
   title: { color: '#1d2922', fontSize: 32, lineHeight: 39, fontWeight: '700', letterSpacing: -0.8 },
   subtitle: { color: '#7c847e', fontSize: 13, lineHeight: 20, marginTop: 7, maxWidth: 285 },
