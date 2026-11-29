@@ -28,8 +28,23 @@ test('creates a default versioned store for a first install', () => {
 
 test('normalizes missing preferences while preserving saved history', () => {
   const result = parseStoredData(JSON.stringify({ version: STORAGE_VERSION, completedGames: [] }));
-  assert.deepEqual(result.preferences, { playerColor: 'white', difficulty: 'medium' });
+  assert.deepEqual(result.preferences, {
+    playerColor: 'white', difficulty: 'medium', avatarUri: null, notificationsEnabled: false,
+  });
   assert.equal(result.activeGame, null);
+});
+
+test('migrates Phase 5 preferences to the current storage version', () => {
+  const result = parseStoredData(JSON.stringify({
+    version: 1,
+    activeGame: null,
+    preferences: { playerColor: 'black', difficulty: 'hard' },
+    completedGames: [],
+  }));
+  assert.equal(result.version, STORAGE_VERSION);
+  assert.deepEqual(result.preferences, {
+    playerColor: 'black', difficulty: 'hard', avatarUri: null, notificationsEnabled: false,
+  });
 });
 
 test('reports malformed and unsupported saved data without deleting it', () => {
@@ -81,6 +96,10 @@ test('storage writes preferences, resumes a game, and records results without re
   const loaded = await storage.loadAppData();
   assert.equal(loaded.activeGame.id, 'active-1');
   assert.equal(loaded.preferences.difficulty, 'hard');
+  await storage.savePreferences({ avatarUri: 'file:///avatars/player.jpg' });
+  assert.deepEqual((await storage.loadAppData()).preferences, {
+    playerColor: 'black', difficulty: 'hard', avatarUri: 'file:///avatars/player.jpg', notificationsEnabled: false,
+  });
 
   const completed = {
     id: 'active-1', mode: 'local', result: 'white-win',
@@ -91,6 +110,15 @@ test('storage writes preferences, resumes a game, and records results without re
   const afterFinish = await storage.loadAppData();
   assert.equal(afterFinish.activeGame, null);
   assert.equal(afterFinish.completedGames.length, 1);
+});
+
+test('saves notification preference without erasing avatar or chess preferences', async () => {
+  const storage = createStorageService(createMemoryStorage());
+  await storage.savePreferences({ playerColor: 'black', difficulty: 'hard', avatarUri: 'file:///avatars/p.jpg' });
+  await storage.savePreferences({ notificationsEnabled: true });
+  assert.deepEqual((await storage.loadAppData()).preferences, {
+    playerColor: 'black', difficulty: 'hard', avatarUri: 'file:///avatars/p.jpg', notificationsEnabled: true,
+  });
 });
 
 test('rejects malformed completed history without rewriting it', () => {

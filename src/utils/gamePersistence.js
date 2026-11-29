@@ -1,13 +1,18 @@
 import { getGameState } from '../services/chessService.js';
 
 export const STORAGE_KEY = '@offline-chess/data';
-export const STORAGE_VERSION = 1;
+export const STORAGE_VERSION = 2;
 
 export function createDefaultStore() {
   return {
     version: STORAGE_VERSION,
     activeGame: null,
-    preferences: { playerColor: 'white', difficulty: 'medium' },
+    preferences: {
+      playerColor: 'white',
+      difficulty: 'medium',
+      avatarUri: null,
+      notificationsEnabled: false,
+    },
     completedGames: [],
   };
 }
@@ -31,7 +36,7 @@ export function parseStoredData(raw) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw invalidStoredData('Saved data has an invalid format and was left unchanged.');
   }
-  if (data.version !== STORAGE_VERSION) {
+  if (![1, STORAGE_VERSION].includes(data.version)) {
     throw invalidStoredData(`Saved data version ${String(data.version)} is not supported.`);
   }
   if (data.activeGame != null && (typeof data.activeGame !== 'object' || Array.isArray(data.activeGame))) {
@@ -58,6 +63,8 @@ export function parseStoredData(raw) {
     preferences: {
       playerColor: preferences.playerColor === 'black' ? 'black' : 'white',
       difficulty: ['easy', 'medium', 'hard'].includes(preferences.difficulty) ? preferences.difficulty : 'medium',
+      avatarUri: typeof preferences.avatarUri === 'string' ? preferences.avatarUri : null,
+      notificationsEnabled: preferences.notificationsEnabled === true,
     },
     completedGames,
   };

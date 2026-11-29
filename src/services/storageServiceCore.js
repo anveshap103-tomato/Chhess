@@ -42,13 +42,27 @@ export function createStorageService(storage) {
     },
 
     savePreferences(preferences) {
-      return updateStore((store) => ({
-        ...store,
-        preferences: {
-          playerColor: preferences.playerColor === 'black' ? 'black' : 'white',
-          difficulty: ['easy', 'medium', 'hard'].includes(preferences.difficulty) ? preferences.difficulty : 'medium',
-        },
-      }));
+      return updateStore((store) => {
+        const current = store.preferences;
+        return {
+          ...store,
+          preferences: {
+            ...current,
+            playerColor: preferences.playerColor === 'black' || preferences.playerColor === 'white'
+              ? preferences.playerColor
+              : current.playerColor,
+            difficulty: ['easy', 'medium', 'hard'].includes(preferences.difficulty)
+              ? preferences.difficulty
+              : current.difficulty,
+            avatarUri: Object.prototype.hasOwnProperty.call(preferences, 'avatarUri')
+              ? (typeof preferences.avatarUri === 'string' ? preferences.avatarUri : null)
+              : current.avatarUri,
+            notificationsEnabled: typeof preferences.notificationsEnabled === 'boolean'
+              ? preferences.notificationsEnabled
+              : current.notificationsEnabled,
+          },
+        };
+      });
     },
 
     saveCompletedGame(record) {
