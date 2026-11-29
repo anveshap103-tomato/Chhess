@@ -1,0 +1,22 @@
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import GameScreen from '../screens/GameScreen';
+import HomeScreen from '../screens/HomeScreen';
+
+const Stack = createNativeStackNavigator();
+
+export default function AppNavigator() {
+  return (
+    <Stack.Navigator
+      initialRouteName="Home"
+      screenOptions={{
+        headerStyle: { backgroundColor: '#f5f4ef' },
+        headerTintColor: '#245a43',
+        headerTitleStyle: { fontWeight: '700' },
+        contentStyle: { backgroundColor: '#f5f4ef' },
+      }}
+    >
+      <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Game" component={GameScreen} options={{ title: 'Chess Game' }} />
+    </Stack.Navigator>
+  );
+}
