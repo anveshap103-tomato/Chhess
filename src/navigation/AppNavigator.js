@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import GameScreen from '../screens/GameScreen';
+import GameSetupScreen from '../screens/GameSetupScreen';
 import HomeScreen from '../screens/HomeScreen';
 
 const Stack = createNativeStackNavigator();
@@ -16,6 +17,7 @@ export default function AppNavigator() {
       }}
     >
       <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="GameSetup" component={GameSetupScreen} options={{ title: 'Game Setup' }} />
       <Stack.Screen name="Game" component={GameScreen} options={{ title: 'Chess Game' }} />
     </Stack.Navigator>
   );

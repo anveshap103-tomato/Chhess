@@ -2,7 +2,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function HomeScreen({ navigation }) {
-  const openGame = (mode) => navigation.navigate('Game', { mode });
+  const openGame = (mode) => navigation.navigate(mode === 'computer' ? 'GameSetup' : 'Game', { mode });
 
   return (
     <SafeAreaView style={styles.safeArea}>
