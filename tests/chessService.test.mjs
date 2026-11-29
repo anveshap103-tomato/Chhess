@@ -6,6 +6,7 @@ import {
   getGameState,
   getLegalMoves,
   makeMove,
+  restoreChessGame,
   restartGame,
   undoMove,
 } from '../src/services/chessService.js';
@@ -154,6 +155,26 @@ test('restart restores the initial position and clears the history', () => {
   assert.equal(state.fen, createChessGame().fen());
   assert.equal(state.history.length, 0);
   assert.equal(state.turn, 'w');
+});
+
+test('restores a saved game by replaying moves and verifies its FEN and turn', () => {
+  const original = createChessGame();
+  play(original, 'e2', 'e4');
+  play(original, 'e7', 'e5');
+  play(original, 'g1', 'f3');
+  const moves = original.history({ verbose: true }).map(({ from, to, promotion }) => ({ from, to, promotion }));
+
+  const restored = restoreChessGame(moves, original.fen(), original.turn());
+  assert.equal(restored.fen(), original.fen());
+  assert.deepEqual(restored.history(), original.history());
+  assert.equal(restored.turn(), original.turn());
+  assert.equal(undoMove(restored).san, 'Nf3');
+});
+
+test('rejects invalid or inconsistent saved game data', () => {
+  assert.throws(() => restoreChessGame([{ from: 'e2', to: 'e5' }]), /history is invalid/);
+  assert.throws(() => restoreChessGame([{ from: 'e2', to: 'e4' }], 'invalid-fen'), /do not match/);
+  assert.throws(() => restoreChessGame([], undefined, 'b'), /turn does not match/);
 });
 
 test('detects insufficient-material draws', () => {

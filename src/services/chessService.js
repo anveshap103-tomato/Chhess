@@ -4,6 +4,32 @@ export function createChessGame(fen) {
   return fen ? new Chess(fen) : new Chess();
 }
 
+export function restoreChessGame(moves, expectedFen, expectedTurn) {
+  if (!Array.isArray(moves)) throw new Error('The saved game has no valid move history.');
+  const game = new Chess();
+
+  try {
+    for (const savedMove of moves) {
+      if (!savedMove || typeof savedMove.from !== 'string' || typeof savedMove.to !== 'string') {
+        throw new Error('A saved move is incomplete.');
+      }
+      const move = { from: savedMove.from, to: savedMove.to };
+      if (savedMove.promotion) move.promotion = savedMove.promotion;
+      game.move(move);
+    }
+  } catch (error) {
+    throw new Error(`The saved move history is invalid: ${error.message}`);
+  }
+
+  if (expectedFen && game.fen() !== expectedFen) {
+    throw new Error('The saved moves do not match the saved chess position.');
+  }
+  if (expectedTurn && game.turn() !== expectedTurn) {
+    throw new Error('The saved turn does not match the saved chess position.');
+  }
+  return game;
+}
+
 export function getLegalMoves(game, square) {
   return game.moves({ square, verbose: true });
 }
