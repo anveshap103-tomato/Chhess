@@ -1,93 +1,93 @@
 # Offline Chess
 
-An offline, Android-first chess app built with Expo, React Native, and JavaScript. The app supports local pass-and-play with chess rules, move history, undo, and restart. **Me vs Computer** is currently a local two-player test mode; computer AI is not implemented.
+An Android-first chess app built with Expo, React Native, and JavaScript. It supports pass-and-play games and games against Stockfish running locally on the device. `chess.js` remains the source of truth for the board, legal moves, and game results.
 
 ## Project structure
 
 ```text
-offline-chess/
-├── assets/
-│   ├── icons/
-│   ├── pieces/
-│   └── sounds/
-├── src/
-│   ├── components/
-│   │   ├── ChessBoard.js
-│   │   ├── ChessPiece.js
-│   │   ├── GameControls.js
-│   │   ├── GameResult.js
-│   │   ├── GameStatus.js
-│   │   └── MoveHistory.js
-│   │   ├── PlayerInfo.js
-│   │   └── CapturedPieces.js
-│   ├── hooks/
-│   ├── navigation/
-│   │   └── AppNavigator.js
-│   ├── screens/
-│   │   ├── GameScreen.js
-│   │   └── HomeScreen.js
-│   ├── services/
-│   │   └── chessService.js
-│   └── utils/
-│       └── boardOrientation.js
-├── tests/
-│   └── chessService.test.mjs
-├── App.js
-├── app.json
-├── index.js
-└── package.json
+assets/                     App icons and chess-piece assets
+src/components/             Board, status, controls, and result UI
+src/navigation/             React Navigation native stack
+src/screens/                Home, computer setup, and game screens
+src/services/               chess.js game service and Stockfish lifecycle
+src/utils/                  Board orientation and UCI helpers
+tests/                      Chess rules and UCI response tests
+App.js                      Navigation container and Android status bar
+app.json                    Expo and Android app configuration
+eas.json                    Android development, APK, and app-bundle profiles
 ```
 
-## Main files
+## Main dependencies
 
-- `App.js` creates the React Navigation container and Android status bar.
-- `index.js` registers the app with Expo.
-- `src/navigation/AppNavigator.js` registers Home and Game in a native stack. Android's hardware back button uses the stack's default back behavior.
-- `src/screens/HomeScreen.js` shows the app title and the two mode buttons.
-- `src/screens/GameScreen.js` coordinates local turns, orientation, capture displays, promotion, game results, board, history, and controls.
-- `src/components/ChessBoard.js` renders a responsive touch board with selection, legal move, last move, check, and active-player orientation.
-- `src/components/ChessPiece.js` renders Unicode chess pieces using React Native text.
-- `src/components/PlayerInfo.js` and `CapturedPieces.js` show both local players and pieces captured from each side.
-- `src/components/GameStatus.js`, `MoveHistory.js`, `GameControls.js`, and `GameResult.js` render turn/result status, SAN history, controls, and the final result actions.
-- `src/services/chessService.js` wraps `chess.js` for legal moves, game snapshots, captures from move history, undo, and restart.
-- `src/utils/boardOrientation.js` maps visible board squares to engine squares without changing the chess position.
-- `tests/chessService.test.mjs` checks chess rules, turn alternation, captures, board orientation mapping, undo/restart, and engine synchronization.
-- `app.json` sets the app name, Android application ID, and app icons.
-
-## Dependencies
-
-- `expo`, `react`, and `react-native` run the app.
+- `expo`, `react`, and `react-native` provide the app runtime.
 - `@react-navigation/native` and `@react-navigation/native-stack` provide navigation.
-- `react-native-screens` and `react-native-safe-area-context` support native screens and device safe areas.
-- `chess.js` validates moves and provides positions, SAN history, check, checkmate, and draw state.
-- `eslint` and `eslint-config-expo` provide linting.
+- `chess.js` validates moves and tracks FEN, SAN history, checks, and results.
+- `@loloof64/react-native-stockfish` bundles the native Stockfish engine and handles UCI commands on Android.
+- `expo-dev-client` builds a custom development app that includes Stockfish.
+- `react-native-screens` and `react-native-safe-area-context` support native navigation and safe areas.
 
-There is no AI opponent, network client, database, sign-in, or backend dependency.
+Stockfish is native code, so this app cannot run in Expo Go. Use the project's development build. SDK 58 requires Node.js 22.13 or later; Node 20 may produce warnings or fail in Expo commands.
 
-## Run on Android
+## Android development build
+
+Install dependencies and connect the project to your Expo account once:
 
 ```bash
 npm install
-npx expo start
+npx eas-cli login
+npx eas-cli build:configure
 ```
 
-For an Android emulator:
+Create and install the custom development APK:
 
 ```bash
-npx expo start --android
+npx eas-cli build --platform android --profile development
 ```
 
-For a physical device, open Expo Go, scan the QR code, and keep the phone and development computer on the same Wi-Fi network.
+Start the JavaScript development server for the installed app:
 
-Run checks with:
+```bash
+npx expo start --dev-client
+```
+
+For a local Android build, with Android Studio and the Android SDK installed:
+
+```bash
+npx expo prebuild --platform android
+npx expo run:android
+```
+
+Generated native folders are ignored by Git and can be recreated with Expo Prebuild.
+
+## Build APK or Play Store bundle
+
+Build an installable APK for direct device testing:
+
+```bash
+npx eas-cli build --platform android --profile preview
+```
+
+Build an Android App Bundle for Google Play submission:
+
+```bash
+npx eas-cli build --platform android --profile production
+```
+
+## Play
+
+From Home, choose **Me vs Me** for pass-and-play or **Me vs Computer** to choose a side and difficulty. The board remains oriented to the human player's color during computer games. The computer receives the current FEN, returns a UCI move, and that move is applied and validated by `chess.js`. Undo removes the last human/computer pair; restart restores the starting position and selected settings.
+
+Stockfish strength uses its supported `UCI_LimitStrength` and `UCI_Elo` options. This engine build supports Elo values from 1320 upward, so Easy uses 1320, Medium 1400, and Hard 2000. These are engine settings, not guaranteed playing ratings.
+
+## Checks
 
 ```bash
 npm test
 npm run lint
 ```
 
-## Current game behavior
+The automated tests cover chess rules and UCI move parsing. Stockfish startup, Android gameplay, and offline operation still need to be checked in the custom Android build.
 
-Tap a piece, then tap a highlighted destination to move. White starts; after each move the turn and board orientation switch. Captured pieces are derived from `chess.js` move history, so undo and restart update them with the position. For pawn promotion, choose Queen, Rook, Bishop, or Knight. **Undo move** reverts one ply. **Restart** asks for confirmation during an active game. A result dialog appears after checkmate or a draw, with Play again and Return to home actions. `chess.js` is the source of truth for move legality and board state.
+## Stockfish license
 
-Both colors are played locally in both mode choices. **Me vs Computer** does not make computer moves until a later phase adds AI.
+Stockfish is distributed under GPL-3.0. The license text is included at `licenses/Stockfish-Copying.txt`. Before distributing an APK or app bundle, provide the source code or a link to the exact engine source used, as required by the project license. The app uses Stockfish source bundled in [`@loloof64/react-native-stockfish` 0.3.3](https://www.npmjs.com/package/@loloof64/react-native-stockfish/v/0.3.3); the package version and integrity are pinned in `package-lock.json`. See the [official Stockfish repository](https://github.com/official-stockfish/stockfish) for license guidance.
