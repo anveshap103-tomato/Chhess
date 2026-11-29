@@ -23,6 +23,12 @@ export function restartGame(game) {
   return getGameState(game);
 }
 
+export function getCapturedPieces(history, color) {
+  return history
+    .filter((move) => move.captured && (move.color === 'w' ? 'b' : 'w') === color)
+    .map((move) => ({ color, type: move.captured }));
+}
+
 export function getGameState(game) {
   const history = game.history({ verbose: true });
   const turn = game.turn();

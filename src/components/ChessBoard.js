@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import ChessPiece from './ChessPiece';
-
-const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+import { getBoardSquare } from '../utils/boardOrientation';
 
 export default function ChessBoard({
   board,
@@ -11,6 +10,7 @@ export default function ChessBoard({
   checkedKingSquare,
   onSquarePress,
   disabled = false,
+  orientation = 'white',
 }) {
   const { width } = useWindowDimensions();
   const boardSize = Math.max(8, Math.min(width - 40, 520));
@@ -19,10 +19,12 @@ export default function ChessBoard({
   return (
     <View style={styles.centered}>
       <View style={[styles.board, { width: boardSize, height: boardSize }]}>
-        {board.map((rank, rowIndex) => (
+        {Array.from({ length: 8 }, (_, rowIndex) => (
           <View key={`rank-${rowIndex}`} style={[styles.rank, { height: squareSize }]}>
-            {rank.map((piece, columnIndex) => {
-              const square = `${files[columnIndex]}${8 - rowIndex}`;
+            {Array.from({ length: 8 }, (_, columnIndex) => {
+              const { square, boardRow, boardColumn } = getBoardSquare(rowIndex, columnIndex, orientation);
+              const piece = board[boardRow][boardColumn];
+              const rank = 8 - boardRow;
               const isLight = (rowIndex + columnIndex) % 2 === 0;
               const isSelected = square === selectedSquare;
               const isTarget = legalMoves.some((move) => move.to === square);
@@ -54,12 +56,12 @@ export default function ChessBoard({
                   {isTarget && piece && <View pointerEvents="none" style={styles.captureRing} />}
                   {columnIndex === 0 && (
                     <Text style={[styles.coordinate, isLight ? styles.lightCoordinate : styles.darkCoordinate]}>
-                      {8 - rowIndex}
+                      {rank}
                     </Text>
                   )}
                   {rowIndex === 7 && (
                     <Text style={[styles.fileCoordinate, isLight ? styles.lightCoordinate : styles.darkCoordinate]}>
-                      {files[columnIndex]}
+                      {square[0]}
                     </Text>
                   )}
                 </Pressable>

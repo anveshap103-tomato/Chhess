@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createChessGame,
+  getCapturedPieces,
   getGameState,
   getLegalMoves,
   makeMove,
   restartGame,
   undoMove,
 } from '../src/services/chessService.js';
+import { getBoardSquare } from '../src/utils/boardOrientation.js';
 
 function play(game, from, to, promotion) {
   return makeMove(game, { from, to, ...(promotion ? { promotion } : {}) });
@@ -204,4 +206,55 @@ test('provides only chess.js legal moves for the selected square', () => {
   const game = createChessGame();
   const destinations = getLegalMoves(game, 'e2').map(({ to }) => to).sort();
   assert.deepEqual(destinations, ['e3', 'e4']);
+});
+
+test('alternates turns from White to Black and back to White', () => {
+  const game = createChessGame();
+  assert.equal(getGameState(game).turn, 'w');
+  play(game, 'e2', 'e4');
+  assert.equal(getGameState(game).turn, 'b');
+  play(game, 'e7', 'e5');
+  assert.equal(getGameState(game).turn, 'w');
+});
+
+test('board orientation maps screen squares to the same engine position', () => {
+  const game = createChessGame();
+  const initialFen = game.fen();
+  assert.equal(getBoardSquare(7, 4, 'white').square, 'e1');
+  assert.equal(getBoardSquare(7, 3, 'black').square, 'e8');
+  assert.equal(getBoardSquare(6, 3, 'black').square, 'e7');
+  assert.equal(getBoardSquare(0, 4, 'black').square, 'd1');
+  assert.equal(game.fen(), initialFen);
+});
+
+test('captured pieces come from move history and return after undo or restart', () => {
+  const game = createChessGame();
+  play(game, 'e2', 'e4');
+  play(game, 'd7', 'd5');
+  play(game, 'e4', 'd5');
+
+  let state = getGameState(game);
+  assert.deepEqual(getCapturedPieces(state.history, 'b'), [{ color: 'b', type: 'p' }]);
+  assert.deepEqual(getCapturedPieces(state.history, 'w'), []);
+
+  undoMove(game);
+  state = getGameState(game);
+  assert.deepEqual(getCapturedPieces(state.history, 'b'), []);
+
+  play(game, 'e4', 'd5');
+  state = restartGame(game);
+  assert.deepEqual(getCapturedPieces(state.history, 'b'), []);
+});
+
+test('checkmate locks legal moves and restart starts a fresh game', () => {
+  const game = createChessGame();
+  play(game, 'f2', 'f3');
+  play(game, 'e7', 'e5');
+  play(game, 'g2', 'g4');
+  play(game, 'd8', 'h4');
+  assert.equal(getGameState(game).isGameOver, true);
+  assert.deepEqual(getLegalMoves(game, 'e2'), []);
+  const restarted = restartGame(game);
+  assert.equal(restarted.isGameOver, false);
+  assert.equal(restarted.turn, 'w');
 });
