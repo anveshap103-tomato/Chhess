@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { savePreferences } from '../services/storageService';
 
 const colors = [
   { value: 'white', label: 'White', detail: 'Move first' },
@@ -26,11 +27,22 @@ function Choice({ selected, label, detail, onPress }) {
   );
 }
 
-export default function GameSetupScreen({ navigation }) {
-  const [playerColor, setPlayerColor] = useState('white');
-  const [difficulty, setDifficulty] = useState('medium');
+export default function GameSetupScreen({ navigation, route }) {
+  const preferredColor = route.params?.preferences?.playerColor === 'black' ? 'black' : 'white';
+  const preferredDifficulty = ['easy', 'medium', 'hard'].includes(route.params?.preferences?.difficulty)
+    ? route.params.preferences.difficulty
+    : 'medium';
+  const [playerColor, setPlayerColor] = useState(preferredColor);
+  const [difficulty, setDifficulty] = useState(preferredDifficulty);
 
-  const startGame = () => navigation.navigate('Game', { mode: 'computer', playerColor, difficulty });
+  const startGame = async () => {
+    try {
+      await savePreferences({ playerColor, difficulty });
+    } catch {
+      Alert.alert('Preferences not saved', 'The game can start, but these preferences could not be stored on this device.');
+    }
+    navigation.navigate('Game', { mode: 'computer', playerColor, difficulty });
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
