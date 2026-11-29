@@ -55,6 +55,7 @@ test('schedules one local reminder for an unfinished game with a resume payload'
 
 test('creates the Android channel before asking for notification permission', async () => {
   const notifications = createFakeNotifications();
+  notifications.getPermissionsAsync = async () => ({ granted: false, canAskAgain: true });
   const service = createNotificationService(notifications, async () => ({ activeGame: null, preferences: {} }));
   const permission = await service.requestPermission();
   assert.equal(permission.granted, true);
